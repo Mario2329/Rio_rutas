@@ -1,0 +1,1 @@
+SELECT r.origen, r.destino, e.tipo AS tipo_embarcacion, v.sentido, v.temporada, r.distancia_km, TIMESTAMPDIFF(MINUTE,v.salida,v.llegada)/60 AS duracion_horas FROM viaje v JOIN ruta r ON r.id=v.ruta_id JOIN embarcacion e ON e.id=v.embarcacion_id WHERE v.llegada > v.salida;

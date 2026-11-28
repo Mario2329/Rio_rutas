@@ -1,0 +1,2 @@
+import React from 'react'; import {createRoot} from 'react-dom/client'; import {BrowserRouter,Routes,Route,Link} from 'react-router-dom'; import EstimarTiempo from './pages/EstimarTiempo'; import './style.css';
+createRoot(document.getElementById('root')).render(<BrowserRouter><header><strong>RíoRutas / Inteligencia fluvial</strong><Link to="/estimar">Estimar tiempo</Link></header><Routes><Route path="/" element={<EstimarTiempo/>}/><Route path="/estimar" element={<EstimarTiempo/>}/></Routes></BrowserRouter>);
