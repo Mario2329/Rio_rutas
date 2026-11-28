@@ -10,24 +10,21 @@ CSV_PATH = RAIZ_ML / "viajes.csv"
 OUT_ARTEFACTOS = RAIZ_ML / "artefactos"
 OUT_MODELOS = RAIZ_ML.parent / "riorutas-ml" / "prediccion" / "modelos"
 
-RUTAS_BASE = [
-    ("Iquitos", "Requena", 160),
-    ("Requena", "Iquitos", 160),
-    ("Iquitos", "Nauta", 100),
-    ("Nauta", "Iquitos", 100),
-    ("Nauta", "Requena", 85),
-    ("Requena", "Nauta", 85),
-    ("Iquitos", "Caballococha", 320),
-    ("Caballococha", "Iquitos", 320),
-    ("Iquitos", "Yurimaguas", 540),
-    ("Yurimaguas", "Iquitos", 540),
-    ("Iquitos", "Contamana", 690),
-    ("Contamana", "Iquitos", 690),
-    ("Iquitos", "Pucallpa", 980),
-    ("Pucallpa", "Iquitos", 980),
-    ("Pucallpa", "Contamana", 290),
-    ("Contamana", "Pucallpa", 290),
-]
+# Coordenadas fluviales aproximadas (km acumulados de referencia sobre ejes amazónicos)
+PUERTOS_KM = {
+    "Iquitos": 0,
+    "Indiana": 42,
+    "Mazan": 55,
+    "Tamshiyacu": 48,
+    "Nauta": 100,
+    "Requena": 160,
+    "Pevas": 195,
+    "Caballococha": 320,
+    "Lagunas": 410,
+    "Yurimaguas": 540,
+    "Contamana": 690,
+    "Pucallpa": 980,
+}
 
 VELOCIDAD_KMH = {
     "lancha": 13.5,
@@ -47,20 +44,25 @@ FACTOR_TEMPORADA = {
 
 
 def generar_csv_demo(destino: Path) -> None:
-    """Genera un dataset de desarrollo con viajes fluviales amazónicos realistas."""
+    """Genera un dataset de desarrollo con todas las combinaciones de puertos y distancias variadas."""
     import csv
 
     rng = random.Random(42)
+    puertos = list(PUERTOS_KM.keys())
     filas = []
-    for _ in range(3):
-        for origen, dest, dist_base in RUTAS_BASE:
-            for tipo in VELOCIDAD_KMH:
-                for sentido in FACTOR_SENTIDO:
-                    for temporada in FACTOR_TEMPORADA:
-                        dist = round(dist_base * rng.uniform(0.97, 1.03), 1)
-                        vel = VELOCIDAD_KMH[tipo]
-                        dur = (dist / vel) * FACTOR_SENTIDO[sentido] * FACTOR_TEMPORADA[temporada]
-                        dur *= rng.uniform(0.93, 1.07)
+
+    for origen in puertos:
+        for dest in puertos:
+            if origen == dest:
+                continue
+            dist_ref = max(25, abs(PUERTOS_KM[dest] - PUERTOS_KM[origen]))
+            for tipo, vel in VELOCIDAD_KMH.items():
+                for sentido, f_sent in FACTOR_SENTIDO.items():
+                    for temporada, f_temp in FACTOR_TEMPORADA.items():
+                        # Variamos la distancia por tramo para que el modelo aprenda la relación km -> horas
+                        escala = rng.choice([0.35, 0.7, 1.0, 1.35])
+                        dist = round(max(10.0, min(2500.0, dist_ref * escala * rng.uniform(0.95, 1.05))), 1)
+                        dur = (dist / vel) * f_sent * f_temp * rng.uniform(0.95, 1.05)
                         filas.append([
                             origen,
                             dest,
@@ -85,7 +87,7 @@ def generar_csv_demo(destino: Path) -> None:
         writer.writerows(filas)
 
 
-def entrenar() -> None:
+def entrenar(regenerar_demo: bool = False) -> None:
     """Ejecuta limpieza, entrenamiento, validación y exportación de artefactos."""
     import joblib
     import keras
@@ -95,7 +97,7 @@ def entrenar() -> None:
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-    if not CSV_PATH.exists():
+    if regenerar_demo or not CSV_PATH.exists():
         generar_csv_demo(CSV_PATH)
         print(f"Generado dataset de prueba en {CSV_PATH}")
 
@@ -144,8 +146,8 @@ def entrenar() -> None:
         a,
         y_a,
         validation_data=(v, y_v),
-        epochs=300,
-        batch_size=16,
+        epochs=200,
+        batch_size=32,
         verbose=0,
         callbacks=[keras.callbacks.EarlyStopping(patience=20, restore_best_weights=True)],
     )
@@ -179,8 +181,10 @@ def entrenar() -> None:
         )
 
     (OUT_ARTEFACTOS / "requirements-ml.txt").write_text(req_text + "\n", encoding="utf-8")
-    print(f"Artefactos exportados en {OUT_MODELOS}")
+    print(f"Rutas registradas: {len(metadata['rutas'])} | Artefactos exportados en {OUT_MODELOS}")
 
 
 if __name__ == "__main__":
-    entrenar()
+    import sys
+
+    entrenar(regenerar_demo="--regenerar-demo" in sys.argv)
