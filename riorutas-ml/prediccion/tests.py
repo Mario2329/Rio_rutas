@@ -3,8 +3,19 @@ from rest_framework.test import APITestCase
 from prediccion import ml
 class PrediccionTests(APITestCase):
     datos=dict(origen='Iquitos',destino='Requena',tipo_embarcacion='rapido',sentido='surcada',temporada='vaciante',distancia_km=160)
+    def test_inicio(self):
+        r=self.client.get('/',HTTP_ACCEPT='text/html')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r['Content-Type'],'application/json')
+        self.assertEqual(r.json()['estado'],'disponible')
+        self.assertIn('/api/modelo/',r.json()['endpoints']['modelo'])
     def test_invalido(self):
         self.assertEqual(self.client.post('/api/predecir/',{},format='json').status_code,400)
+    @patch('prediccion.ml.cargar',return_value=(None,None,{'version':'1.0','rutas':[]}))
+    def test_modelo_abierto_en_navegador(self,cargar):
+        r=self.client.get('/api/modelo/',HTTP_ACCEPT='text/html')
+        self.assertEqual(r.status_code,200)
+        self.assertIn('text/html',r['Content-Type'])
     @patch('prediccion.ml.cargar',return_value=(None,None,{'mae_test':1.8,'version':'1.0'}))
     @patch('prediccion.ml.predecir',return_value=11.5)
     def test_contrato(self,p,c):

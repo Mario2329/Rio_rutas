@@ -1,8 +1,20 @@
+from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .serializers import ViajeSerializer
 from . import ml
 import logging
+
+def inicio(request):
+    return JsonResponse({
+        'servicio': 'RíoRutas ML API',
+        'estado': 'disponible',
+        'endpoints': {
+            'modelo': '/api/modelo/',
+            'predecir': '/api/predecir/ (POST)',
+        },
+    })
+
 @api_view(['POST'])
 def predecir(request):
     s=ViajeSerializer(data=request.data); s.is_valid(raise_exception=True)
